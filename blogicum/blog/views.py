@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
+from django.urls import reverse
 
 from .models import Post, Category
 from .forms import PostForm, UserForm
@@ -12,12 +13,31 @@ User = get_user_model()
 PAGINATOR_PAGES = 10
 
 
+def get_posts(**kwargs):
+    return Post.objects.select_related(
+        'category',
+        'author',
+        'location',
+    ).filter(**kwargs).order_by('-pub_date')
+
+
+def paginate(request, queryset, page_count=PAGINATOR_PAGES):
+    paginator = Paginator(queryset, page_count)
+    page_number = request.GET.get('page')
+    return paginator.get_page(page_number)
+
+
 def index(request):
     template_name = 'blog/index.html'
-    post_list = Post.published().select_related('location', 'author')[:5]
+    posts = get_posts(
+        is_published=True,
+        category__is_published=True,
+        pub_date__lte=timezone.now()
+    )
+    page_obj = paginate(request, posts)
 
     context = {
-        'post_list': post_list,
+        'page_obj': page_obj
     }
 
     return render(request, template_name, context)
@@ -60,22 +80,11 @@ def category_posts(request, category_slug):
     return render(request, template_name, context)
 
 
-def get_posts(**kwargs):
-    return Post.objects.select_related(
-        'category',
-        'author',
-        'location',
-    ).filter(**kwargs).order_by('-pub_date')
-
-
-def paginate(request, queryset, page_count=PAGINATOR_PAGES):
-    paginator = Paginator(queryset, page_count)
-    page_number = request.GET.get('page')
-    return paginator.get_page(page_number)
-
-
 def profile(request, username):
-    profile = get_object_or_404(User, username=username)
+    profile = get_object_or_404(
+        User,
+        username=username
+    )
     posts = get_posts(author=profile)
     if request.user != profile:
         posts = get_posts(
@@ -93,15 +102,15 @@ def profile(request, username):
 
 @login_required
 def edit_profile(request):
-    profile = get_object_or_404(
+    instance = get_object_or_404(
         User,
         username=request.user
     )
-    form = UserForm(request.POST or None, instance=profile)
+    form = UserForm(request.POST or None, instance=instance)
 
     if form.is_valid():
         form.save()
-        return redirect('blog:profile', request.user)
+        return redirect('blog:index')
 
     context = {'form': form}
     return render(request, 'blog/user.html', context)
