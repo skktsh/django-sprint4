@@ -1,6 +1,15 @@
-from django.shortcuts import render, get_object_or_404
-from .models import Post, Category
+from django.shortcuts import render, get_object_or_404, redirect
 from django.utils import timezone
+from django.contrib.auth import get_user_model
+from django.core.paginator import Paginator
+from django.contrib.auth.decorators import login_required
+
+from .models import Post, Category
+from .forms import PostForm, UserForm
+
+User = get_user_model()
+
+PAGINATOR_PAGES = 10
 
 
 def index(request):
@@ -49,3 +58,64 @@ def category_posts(request, category_slug):
     }
 
     return render(request, template_name, context)
+
+
+def get_posts(**kwargs):
+    return Post.objects.select_related(
+        'category',
+        'author',
+        'location',
+    ).filter(**kwargs).order_by('-pub_date')
+
+
+def paginate(request, queryset, page_count=PAGINATOR_PAGES):
+    paginator = Paginator(queryset, page_count)
+    page_number = request.GET.get('page')
+    return paginator.get_page(page_number)
+
+
+def profile(request, username):
+    profile = get_object_or_404(User, username=username)
+    posts = get_posts(author=profile)
+    if request.user != profile:
+        posts = get_posts(
+            Post.published(),
+            author=profile
+        )
+
+    page_obj = paginate(request, posts)
+    context = {
+        'profile': profile,
+        'page_obj': page_obj
+    }
+    return render(request, 'blog/profile.html', context)
+
+
+@login_required
+def edit_profile(request):
+    profile = get_object_or_404(
+        User,
+        username=request.user
+    )
+    form = UserForm(request.POST or None, instance=profile)
+
+    if form.is_valid():
+        form.save()
+        return redirect('blog:profile', request.user)
+
+    context = {'form': form}
+    return render(request, 'blog/user.html', context)
+
+
+@login_required
+def create_post(request):
+    form = PostForm(request.POST or None)
+
+    if form.is_valid():
+        post = form.save(commit=False)
+        post.author = request.user
+        post.save()
+        return redirect('blog:profile', request.user)
+
+    context = {'form': form}
+    return render(request, 'blog/create.html', context)
