@@ -67,14 +67,17 @@ def category_posts(request, category_slug):
         is_published=True
     )
 
-    post_list = category.posts.all().filter(
+    posts = get_posts(
         is_published=True,
-        pub_date__lte=timezone.now()
+        category__is_published=True,
+        pub_date__lte=timezone.now(),
+        category=category
     )
+    page_obj = paginate(request, posts)
 
     context = {
         'category': category,
-        'post_list': post_list
+        'page_obj': page_obj
     }
 
     return render(request, template_name, context)
