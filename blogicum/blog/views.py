@@ -47,10 +47,15 @@ def post_detail(request, id):
     template_name = 'blog/detail.html'
 
     post = get_object_or_404(
-        Post.published(),
+        Post,
         pk=id,
     )
 
+    if request.user != post.author:
+        post = get_object_or_404(
+            Post.published(),
+            pk=id
+        )
     context = {
         'post': post
     }
@@ -91,7 +96,9 @@ def profile(request, username):
     posts = get_posts(author=profile)
     if request.user != profile:
         posts = get_posts(
-            Post.published(),
+            is_published=True,
+            category__is_published=True,
+            pub_date__lte=timezone.now(),
             author=profile
         )
 
@@ -121,7 +128,7 @@ def edit_profile(request):
 
 @login_required
 def create_post(request):
-    form = PostForm(request.POST or None)
+    form = PostForm(request.POST or None, files=request.FILES or None)
 
     if form.is_valid():
         post = form.save(commit=False)

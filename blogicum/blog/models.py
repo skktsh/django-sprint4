@@ -45,6 +45,11 @@ class Post(PublishedModel):
         'будущем — можно делать отложенные публикации.',
         verbose_name='Дата и время публикации'
     )
+    image = models.ImageField(
+        verbose_name='Фото',
+        upload_to='posts_images',
+        blank=True
+    )
     author = models.ForeignKey(
         User,
         verbose_name='Автор публикации',
