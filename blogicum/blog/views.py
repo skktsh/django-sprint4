@@ -3,10 +3,10 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required
-from django.urls import reverse
+from django.db.models import Count
 
-from .models import Post, Category
-from .forms import PostForm, UserForm
+from .models import Post, Category, Comment
+from .forms import PostForm, UserForm, CommentForm
 
 User = get_user_model()
 
@@ -18,6 +18,8 @@ def get_posts(**kwargs):
         'category',
         'author',
         'location',
+    ).annotate(
+        comment_count=Count('comments')
     ).filter(**kwargs).order_by('-pub_date')
 
 
@@ -56,8 +58,13 @@ def post_detail(request, id):
             Post.published(),
             pk=id
         )
+    form = CommentForm(request.POST or None)
+    comments = Comment.objects.select_related('author').filter(post=post)
+
     context = {
-        'post': post
+        'post': post,
+        'form': form,
+        'comments': comments
     }
 
     return render(request, template_name, context)
@@ -138,3 +145,71 @@ def create_post(request):
 
     context = {'form': form}
     return render(request, 'blog/create.html', context)
+
+
+@login_required
+def edit_post(request, post_id):
+    post = get_object_or_404(Post, id=post_id)
+
+    if request.user != post.author:
+        return redirect('blog:post_detail', post_id)
+    form = PostForm(request.POST or None, instance=post)
+    if form.is_valid():
+        form.save()
+        return redirect('blog:post_detail', post_id)
+    context = {'form': form}
+    return render(request, 'blog/create.html', context)
+
+
+@login_required
+def delete_post(request, post_id):
+    post = get_object_or_404(Post, id=post_id)
+    if request.user != post.author:
+        return redirect('blog:post_detail', post_id)
+    form = PostForm(request.POST or None, instance=post)
+    if request.method == 'POST':
+        post.delete()
+        return redirect('blog:index')
+    context = {'form': form}
+    return render(request, 'blog/create.html', context)
+
+
+@login_required
+def add_comment(request, post_id):
+    post = get_object_or_404(Post, id=post_id)
+    form = CommentForm(request.POST or None)
+
+    if form.is_valid():
+        comment = form.save(commit=False)
+        comment.author = request.user
+        comment.post = post
+        comment.save()
+    return redirect('blog:post_detail', post_id)
+
+
+@login_required
+def edit_comment(request, post_id, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    if request.user != comment.author:
+        return redirect('blog:post_detail', post_id)
+    form = CommentForm(request.POST or None, instance=comment)
+    if form.is_valid():
+        form.save()
+        return redirect('blog:post_detail', post_id)
+    context = {
+        'comment': comment,
+        'form': form,
+    }
+    return render(request, 'blog/comment.html', context)
+
+
+@login_required
+def delete_comment(request, post_id, comment_id):
+    comment = get_object_or_404(Comment, id=comment_id)
+    if request.user != comment.author:
+        return redirect('blog:post_detail', post_id)
+    if request.method == 'POST':
+        comment.delete()
+        return redirect('blog:post_detail', post_id)
+    context = {'comment': comment}
+    return render(request, 'blog/comment.html', context)
