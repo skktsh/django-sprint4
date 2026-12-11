@@ -45,18 +45,18 @@ def index(request):
     return render(request, template_name, context)
 
 
-def post_detail(request, id):
+def post_detail(request, post_id):
     template_name = 'blog/detail.html'
 
     post = get_object_or_404(
         Post,
-        pk=id,
+        pk=post_id,
     )
 
     if request.user != post.author:
         post = get_object_or_404(
             Post.published(),
-            pk=id
+            pk=post_id
         )
     form = CommentForm(request.POST or None)
     comments = Comment.objects.select_related('author').filter(post=post)
