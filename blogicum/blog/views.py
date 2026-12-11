@@ -20,7 +20,7 @@ def get_posts(**kwargs):
         'location',
     ).annotate(
         comment_count=Count('comments')
-    ).filter(**kwargs).order_by('-pub_date')
+    ).filter(**kwargs).order_by(*Post._meta.ordering)
 
 
 def paginate(request, queryset, page_count=PAGINATOR_PAGES):
