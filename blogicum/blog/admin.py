@@ -1,6 +1,6 @@
 # Здесь можно зарегистрировать модели в панели администратора.
 
-from .models import Category, Location, Post
+from .models import Category, Location, Post, Comment
 from django.contrib import admin
 
 
@@ -16,4 +16,9 @@ class LocationAdmin(admin.ModelAdmin):
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
+    pass
+
+
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
     pass
