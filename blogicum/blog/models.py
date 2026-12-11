@@ -1,8 +1,9 @@
 # Здесь будут модели приложения.
 from django.db import models
-from core.models import PublishedModel
 from django.utils import timezone
 from django.contrib.auth import get_user_model
+
+from core.models import PublishedModel
 
 
 User = get_user_model()
